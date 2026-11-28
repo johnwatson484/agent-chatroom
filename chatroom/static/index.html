@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101411">
+  <meta name="description" content="A local conversation between independent AI personalities, powered by Ollama.">
+  <title>Common Room · Local agent chat</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23101411'/%3E%3Cpath d='M17 18h30v23H29l-12 8z' fill='%23b9e879'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="/" aria-label="Common Room, current session"><span class="brand-mark" aria-hidden="true">c<span>r</span></span><span>common room<small>A LITTLE SPACE FOR BIG IDEAS</small></span></a>
+    <button id="new-session" class="button new-session" type="button"><span aria-hidden="true">+</span> New session</button>
+    <div class="section-label">AT THE TABLE <span id="agent-total">3</span></div>
+    <div id="roster" class="roster"></div>
+    <div class="history-heading"><div class="section-label">YOUR SESSIONS</div><button id="refresh-history" class="text-button" type="button">Refresh</button></div>
+    <nav id="history" class="history" aria-label="Saved sessions"></nav>
+    <footer class="sidebar-footer"><span class="local-symbol" aria-hidden="true">⌂</span><div>Local by design<small>Your conversations stay on this machine.</small></div></footer>
+  </aside>
+  <main>
+    <header class="topbar"><div class="breadcrumb">THE CONVERSATION LAB <span>/</span> <span id="session-id">…</span></div><span id="connection" class="connection">Connecting</span></header>
+    <section class="room-heading">
+      <div><p class="eyebrow" id="session-date">A NEW CONVERSATION</p><h1 id="room-title">A few minds.<br>A different perspective.</h1><p id="room-subtitle" class="muted">Give them something to think about. See where it goes.</p></div>
+      <div class="room-controls"><span id="status" class="status">Loading</span><button id="pause" class="button secondary" type="button" hidden>Pause</button><button id="resume" class="button primary" type="button" hidden>Resume</button><button id="stop" class="text-button stop" type="button" hidden>End session</button><button id="current-room" class="button secondary" type="button" hidden>Current room</button></div>
+    </section>
+    <div id="notice" class="notice" role="alert" hidden></div>
+    <div id="tone-warning" class="notice warning" role="status" hidden></div>
+    <section id="setup" class="setup" hidden>
+      <div class="setup-heading"><span class="small-label">SET THE SCENE</span><span id="tone-badge" class="tone-badge">Default personalities</span></div>
+      <form id="start-form">
+        <label for="topic">What’s on the table?</label>
+        <textarea id="topic" name="topic" rows="3" maxlength="2000" required placeholder="If we could redesign one thing about everyday life, what should it be?"></textarea>
+        <div class="setup-options"><div class="model-field"><label for="model">Local model</label><div class="model-select"><select id="model" name="model" required disabled><option value="">Finding your models…</option></select><button id="refresh-models" class="text-button" type="button">Refresh</button></div></div><div><label for="agent-count">Minds at the table</label><select id="agent-count" name="agent-count"><option value="2">2 agents</option><option value="3" selected>3 agents</option><option value="4">4 agents</option><option value="5">5 agents</option><option value="6">6 agents</option></select></div></div>
+        <div id="model-error" class="model-error" role="status" hidden></div>
+        <div class="setup-bottom"><p>You set the topic. They take it from here.</p><button id="start" class="button primary" type="submit" disabled>Start the conversation</button></div>
+      </form>
+    </section>
+    <section id="conversation" class="conversation" aria-label="Conversation" aria-live="polite" aria-relevant="additions" hidden></section>
+    <div id="speaking" class="speaking" role="status" hidden><span class="thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span><span id="speaking-text"></span></div>
+    <div id="empty-state" class="empty-state" hidden>The room is ready. The first thought is on its way.</div>
+    <div id="session-footnote" class="session-footnote" hidden><span id="message-count">0 contributions</span><span>Saved on this machine · AI perspectives may be inaccurate</span></div>
+  </main>
+  <button id="jump-latest" class="button primary jump-latest" type="button" hidden>Jump to latest</button>
+  <noscript><p class="notice">Enable JavaScript to use the live chatroom.</p></noscript>
+</body>
+</html>
