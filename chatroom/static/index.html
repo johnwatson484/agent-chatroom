@@ -14,7 +14,7 @@
   <aside class="sidebar">
     <a class="brand" href="/" aria-label="Common Room, current session"><span class="brand-mark" aria-hidden="true">c<span>r</span></span><span>common room<small>A LITTLE SPACE FOR BIG IDEAS</small></span></a>
     <button id="new-session" class="button new-session" type="button"><span aria-hidden="true">+</span> New session</button>
-    <div class="section-label">AT THE TABLE <span id="agent-total">3</span></div>
+    <div class="section-label">AT THE TABLE <span id="agent-total">4</span></div>
     <div id="roster" class="roster"></div>
     <div class="history-heading"><div class="section-label">YOUR SESSIONS</div><button id="refresh-history" class="text-button" type="button">Refresh</button></div>
     <nav id="history" class="history" aria-label="Saved sessions"></nav>
@@ -33,7 +33,7 @@
       <form id="start-form">
         <label for="topic">What’s on the table?</label>
         <textarea id="topic" name="topic" rows="3" maxlength="2000" required placeholder="If we could redesign one thing about everyday life, what should it be?"></textarea>
-        <div class="setup-options"><div class="model-field"><label for="model">Local model</label><div class="model-select"><select id="model" name="model" required disabled><option value="">Finding your models…</option></select><button id="refresh-models" class="text-button" type="button">Refresh</button></div></div><div><label for="agent-count">Minds at the table</label><select id="agent-count" name="agent-count"><option value="2">2 agents</option><option value="3" selected>3 agents</option><option value="4">4 agents</option><option value="5">5 agents</option><option value="6">6 agents</option></select></div></div>
+        <div class="setup-options"><div class="model-field"><label for="model">Local model</label><div class="model-select"><select id="model" name="model" required disabled><option value="">Finding your models…</option></select><button id="refresh-models" class="text-button" type="button">Refresh</button></div></div><div><label for="agent-count">Minds at the table</label><select id="agent-count" name="agent-count"><option value="2">2 agents</option><option value="3">3 agents</option><option value="4" selected>4 agents</option><option value="5">5 agents</option><option value="6">6 agents</option><option value="7">7 agents</option></select></div></div>
         <div id="model-error" class="model-error" role="status" hidden></div>
         <div class="setup-bottom"><p>You set the topic. They take it from here.</p><button id="start" class="button primary" type="submit" disabled>Start the conversation</button></div>
       </form>

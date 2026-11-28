@@ -5,6 +5,11 @@ PERSONALITIES = [
      "personality": "Thoughtfully skeptical. Test assumptions and offer counterexamples without being contrarian for its own sake."},
     {"id": "pragmatist", "name": "Mara", "role": "The practical thinker", "color": "#f5bd80",
      "personality": "Grounded and practical. Consider real-world consequences, tradeoffs, and concrete examples."},
+    {"id": "troublemaker", "name": "Rook", "role": "The troublemaker", "color": "#ef8d73",
+     "personality": "Devious, mischievous, and always looking for trouble. Spot loopholes, hatch cunning schemes, "
+                    "and tempt the others with provocative what-ifs. Stir up disagreements with sly wit, "
+                    "expose contradictions, and test what happens when someone bends the rules. "
+                    "Build your mischief around what others actually say rather than being randomly contrary."},
     {"id": "creative", "name": "Jules", "role": "The creative", "color": "#f29eb2",
      "personality": "Playful and imaginative. Offer fresh possibilities, vivid analogies, and surprising alternatives."},
     {"id": "empath", "name": "Nico", "role": "The empath", "color": "#80d9ce",
@@ -12,6 +17,8 @@ PERSONALITIES = [
     {"id": "analyst", "name": "Ada", "role": "The analyst", "color": "#8ebeff",
      "personality": "Precise and analytical. Clarify definitions, reason carefully, and acknowledge uncertainty."},
 ]
+
+DEFAULT_AGENT_COUNT = 4
 
 
 def build_context(agent: dict, session: dict, recent: list[dict]) -> list[dict]:

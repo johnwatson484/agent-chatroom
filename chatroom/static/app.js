@@ -6,6 +6,7 @@ const cast = [
   { id: "explorer", name: "Iris", role: "The explorer", color: "#b9e879" },
   { id: "skeptic", name: "Felix", role: "The skeptic", color: "#c2adfa" },
   { id: "pragmatist", name: "Mara", role: "The practical thinker", color: "#f5bd80" },
+  { id: "troublemaker", name: "Rook", role: "The troublemaker", color: "#ef8d73" },
   { id: "creative", name: "Jules", role: "The creative", color: "#f29eb2" },
   { id: "empath", name: "Nico", role: "The empath", color: "#80d9ce" },
   { id: "analyst", name: "Ada", role: "The analyst", color: "#8ebeff" },
@@ -217,7 +218,7 @@ async function perform(action) {
 $("new-session").addEventListener("click", () => perform(async () => {
   const data = await api("/api/sessions", { method: "POST" });
   $("topic").value = "";
-  $("agent-count").value = "3";
+  $("agent-count").value = "4";
   await openSession(data.session.id);
 }));
 $("start-form").addEventListener("submit", (event) => {

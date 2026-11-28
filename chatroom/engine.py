@@ -2,7 +2,7 @@ import asyncio
 import logging
 import random
 
-from .agents import PERSONALITIES, build_context
+from .agents import DEFAULT_AGENT_COUNT, PERSONALITIES, build_context
 from .config import Config, load_tone
 from .ollama import Ollama, OllamaError
 from .store import Store, now
@@ -16,7 +16,7 @@ class Engine:
     def __init__(self, config: Config, store: Store, ollama: Ollama):
         self.config, self.store, self.ollama = config, store, ollama
         self.tone, self.tone_warning = load_tone(config.root)
-        self.active_id = store.create(self.tone, self.tone_warning, PERSONALITIES[:3])["id"]
+        self.active_id = store.create(self.tone, self.tone_warning, PERSONALITIES[:DEFAULT_AGENT_COUNT])["id"]
         self.lock = asyncio.Lock()
         self.changed = asyncio.Condition()
         self.revision = 0
@@ -64,7 +64,7 @@ class Engine:
             previous = self.store.get(self.active_id)
             if previous["status"] in {"draft", "running", "paused"}:
                 self.store.update(self.active_id, status="stopped", ended_at=now(), error=None)
-            session = self.store.create(self.tone, self.tone_warning, PERSONALITIES[:3])
+            session = self.store.create(self.tone, self.tone_warning, PERSONALITIES[:DEFAULT_AGENT_COUNT])
             self.active_id = session["id"]
             self.turns, self.last_speaker = [], None
             await self.notify()

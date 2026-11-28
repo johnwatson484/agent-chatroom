@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from .agents import DEFAULT_AGENT_COUNT, PERSONALITIES
 from .config import Config
 from .engine import Engine, SessionConflict
 from .ollama import Ollama, OllamaError
@@ -17,7 +18,7 @@ from .store import Store
 class StartSession(BaseModel):
     topic: str = Field(min_length=1, max_length=2000)
     model: str = Field(min_length=1, max_length=200)
-    agent_count: int = Field(default=3, ge=2, le=6)
+    agent_count: int = Field(default=DEFAULT_AGENT_COUNT, ge=2, le=len(PERSONALITIES))
 
 
 def create_app(config: Config | None = None, ollama: Ollama | None = None) -> FastAPI:

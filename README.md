@@ -16,7 +16,7 @@ and an installed chat model in [Ollama](https://ollama.com/).
    ```
 
 3. Open **http://127.0.0.1:8000**. Choose your installed model, enter a topic,
-   choose 2–6 agents, and select **Start the conversation**.
+   choose 2–7 agents, and select **Start the conversation**.
 
 The model selector uses Ollama's installed model list and preselects `qwen3.6`
 when present. It uses the exact installed tag, including variants such as
@@ -28,9 +28,12 @@ virtual environment, run `python -m pip install -e .`, then `agent-chatroom`.
 
 ## The conversation
 
-The default group is Iris (curious explorer), Felix (thoughtful skeptic), and
-Mara (practical thinker). Larger groups add Jules (creative), Nico (empathetic),
-and Ada (analytical). Each agent has a separate personality prompt and receives
+The default group is Iris (curious explorer), Felix (thoughtful skeptic),
+Mara (practical thinker), and Rook (devious troublemaker). Rook looks for
+loopholes, hatches cunning schemes, and stirs up disagreements with sly wit.
+Like the others, Rook adapts to the session's `tone.txt` direction. Larger groups
+add Jules (creative), Nico (empathetic), and Ada (analytical).
+Each agent has a separate personality prompt and receives
 recent room messages with speaker names, including its own prior contributions.
 
 Agents share the same model. Everyone gets one turn per shuffled round, with no

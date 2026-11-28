@@ -73,6 +73,37 @@ async def test_tone_is_startup_snapshot_and_agent_prompts_are_distinct(app_facto
         assert engine.store.get(engine.active_id)["tone"] == "Speak like friendly pirates."
 
 
+async def test_default_room_includes_troublemaker_with_tone_and_a_fair_turn(app_factory, tmp_path):
+    (tmp_path / "tone.txt").write_text("A conspiratorial midnight gathering.", encoding="utf-8")
+    prompts = []
+
+    async def handler(request):
+        if request.url.path == "/api/tags":
+            return httpx.Response(200, json={"models": [{"name": "qwen3.6:latest"}]})
+        prompts.append(json.loads(request.content)["messages"][0]["content"])
+        return httpx.Response(200, json={"message": {"content": "What if we bend that rule?"}})
+
+    async with app_factory(handler) as (app, client):
+        engine = app.state.engine
+        sid = engine.active_id
+        expected = {"explorer", "skeptic", "pragmatist", "troublemaker"}
+        assert {a["id"] for a in engine.store.get(sid)["agents"]} == expected
+        # Omit agent_count to exercise the API's default group as well as the draft.
+        response = await client.post(f"/api/sessions/{sid}/start", json={
+            "topic": "Should our town have a curfew?", "model": "qwen3.6:latest",
+        })
+        assert response.status_code == 200
+        await eventually(lambda: len(engine.store.messages(sid)) >= 4)
+        await client.post(f"/api/sessions/{sid}/pause")
+        assert {m["agent_id"] for m in engine.store.messages(sid)[:4]} == expected
+        rook_prompt = next(prompt for prompt in prompts if prompt.startswith("You are Rook,"))
+        assert "Devious, mischievous, and always looking for trouble" in rook_prompt
+        assert "A conspiratorial midnight gathering." in rook_prompt
+        assert all("Rook" in prompt for prompt in prompts[:4])
+        fresh = (await client.post("/api/sessions")).json()
+        assert {a["id"] for a in fresh["session"]["agents"]} == expected
+
+
 async def test_new_sessions_never_receive_previous_conversation(app_factory):
     prompts = []
 
@@ -148,14 +179,14 @@ async def test_cancellation_prevents_late_reply_even_if_transport_ignores_it(app
 async def test_validation_and_missing_models_do_not_start_loop(app_factory):
     async with app_factory() as (app, client):
         sid = app.state.engine.active_id
-        for values in [{"topic": " "}, {"topic": ""}, {"topic": "x" * 2001}, {"agent_count": 1}, {"agent_count": 7}]:
+        for values in [{"topic": " "}, {"topic": ""}, {"topic": "x" * 2001}, {"agent_count": 1}, {"agent_count": 8}]:
             assert (await start(client, sid, **values)).status_code == 422
         assert (await start(client, sid, model="not-installed")).status_code == 503
         assert app.state.engine.store.get(sid)["status"] == "draft"
         assert (await client.get("/api/sessions/nonexistent")).status_code == 404
         assert (await client.post(f"/api/sessions/{sid}/pause")).status_code == 409
-        assert (await start(client, sid, agent_count=6)).status_code == 200
-        assert len(app.state.engine.store.get(sid)["agents"]) == 6
+        assert (await start(client, sid, agent_count=7)).status_code == 200
+        assert len(app.state.engine.store.get(sid)["agents"]) == 7
         assert (await start(client, sid)).status_code == 409
 
 
