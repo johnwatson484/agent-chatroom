@@ -18,7 +18,19 @@ PERSONALITIES = [
      "personality": "Precise and analytical. Clarify definitions, reason carefully, and acknowledge uncertainty."},
 ]
 
-DEFAULT_AGENT_COUNT = 4
+DEFAULT_AGENT_IDS = ("explorer", "skeptic", "pragmatist", "troublemaker")
+
+
+def select_agents(agent_ids: list[str] | tuple[str, ...]) -> list[dict]:
+    if not 2 <= len(agent_ids) <= len(PERSONALITIES):
+        raise ValueError(f"Choose between 2 and {len(PERSONALITIES)} agents.")
+    selected = set(agent_ids)
+    if len(selected) != len(agent_ids):
+        raise ValueError("Choose each agent only once.")
+    unknown = selected - {agent["id"] for agent in PERSONALITIES}
+    if unknown:
+        raise ValueError("Unknown agent IDs: " + ", ".join(sorted(unknown)))
+    return [agent for agent in PERSONALITIES if agent["id"] in selected]
 
 
 def build_context(agent: dict, session: dict, recent: list[dict]) -> list[dict]:

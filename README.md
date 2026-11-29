@@ -16,7 +16,7 @@ and an installed chat model in [Ollama](https://ollama.com/).
    ```
 
 3. Open **http://127.0.0.1:8000**. Choose your installed model, enter a topic,
-   optionally enter a conversation tone, choose 2–7 agents, and select
+   optionally enter a conversation tone, check the 2–7 agents you want, and select
    **Start the conversation**.
 
 The model selector uses Ollama's installed model list and preselects `qwen3.6`
@@ -32,10 +32,23 @@ virtual environment, run `python -m pip install -e .`, then `agent-chatroom`.
 The default group is Iris (curious explorer), Felix (thoughtful skeptic),
 Mara (practical thinker), and Rook (devious troublemaker). Rook looks for
 loopholes, hatches cunning schemes, and stirs up disagreements with sly wit.
-Like the others, Rook adapts to the session's conversation tone. Larger groups
-add Jules (creative), Nico (empathetic), and Ada (analytical).
+Like the others, Rook adapts to the session's conversation tone. You can also
+choose Jules (creative), Nico (empathetic), and Ada (analytical).
 Each agent has a separate personality prompt and receives
 recent room messages with speaker names, including its own prior contributions.
+
+Use the **Agents at the table** checkboxes to choose any combination, such as
+just Rook and Ada. The selected total and sidebar roster update immediately.
+At least two agents must be checked before starting. Each new session preselects
+Iris, Felix, Mara, and Rook. Unsaved choices reset on page refresh.
+
+The selected group is saved when you start and remains fixed during the
+conversation, including pause/resume. Start a new session to change participants.
+Saved sessions retain their original participants.
+
+For direct API use, `/api/config` supplies the agent catalog and default IDs.
+Start requests require `agent_ids` (for example, `["troublemaker", "analyst"]`)
+instead of `agent_count`; unknown or duplicate IDs are rejected.
 
 Agents share the same model. Everyone gets one turn per shuffled round, with no
 consecutive turns at round boundaries. Only one request runs at a time, followed
@@ -119,6 +132,6 @@ node --check chatroom/static/app.js
 ```
 
 Tests use a fake Ollama transport; no model or GPU is required. They cover agent
-turn fairness, context isolation, tone snapshots, controls, late-reply
+selection and validation, turn fairness, context isolation, tone snapshots, controls, late-reply
 cancellation, recovery, persistence, API validation, Ollama failures, and event
 stream reconnection. A real-model smoke test requires a reachable Ollama service.

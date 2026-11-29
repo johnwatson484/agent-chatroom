@@ -1,16 +1,7 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const state = { session: null, activeId: null, draftId: null, messages: new Map(), source: null, viewVersion: 0, modelsReady: false, busy: false, nearBottom: true };
-const cast = [
-  { id: "explorer", name: "Iris", role: "The explorer", color: "#b9e879" },
-  { id: "skeptic", name: "Felix", role: "The skeptic", color: "#c2adfa" },
-  { id: "pragmatist", name: "Mara", role: "The practical thinker", color: "#f5bd80" },
-  { id: "troublemaker", name: "Rook", role: "The troublemaker", color: "#ef8d73" },
-  { id: "creative", name: "Jules", role: "The creative", color: "#f29eb2" },
-  { id: "empath", name: "Nico", role: "The empath", color: "#80d9ce" },
-  { id: "analyst", name: "Ada", role: "The analyst", color: "#8ebeff" },
-];
+const state = { session: null, activeId: null, draftId: null, messages: new Map(), source: null, viewVersion: 0, modelsReady: false, busy: false, nearBottom: true, catalog: [], defaultAgentIds: [], selectedAgentIds: new Set() };
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -23,7 +14,7 @@ async function api(path, options = {}) {
   const response = await fetch(path, { ...options, headers: { "Content-Type": "application/json", ...options.headers } });
   const data = await response.json();
   if (!response.ok) {
-    const detail = typeof data.detail === "string" ? data.detail : "Please check the topic, tone, model, and agent count.";
+    const detail = typeof data.detail === "string" ? data.detail : "Please check the topic, tone, model, and selected agents.";
     throw new Error(detail);
   }
   return data;
@@ -44,6 +35,28 @@ function renderRoster(agents, speaking = null) {
     return row;
   }));
   $("agent-total").textContent = agents.length;
+}
+
+function selectedAgents() {
+  return state.catalog.filter((agent) => state.selectedAgentIds.has(agent.id));
+}
+
+function renderAgentPicker() {
+  $("agent-choices").replaceChildren(...state.catalog.map((agent) => {
+    const label = element("label", "agent-choice");
+    label.style.setProperty("--agent-color", agent.color);
+    const checkbox = element("input");
+    checkbox.type = "checkbox";
+    checkbox.name = "agent_ids";
+    checkbox.value = agent.id;
+    checkbox.id = `agent-${agent.id}`;
+    const avatar = element("span", "avatar", agent.name[0]);
+    avatar.setAttribute("aria-hidden", "true");
+    const details = element("span", "agent-details");
+    details.append(element("span", "agent-name", agent.name), element("span", "agent-role", agent.role));
+    label.append(checkbox, avatar, details);
+    return label;
+  }));
 }
 
 function renderMetadata() {
@@ -75,17 +88,26 @@ function renderMetadata() {
   $("empty-state").hidden = draft || state.messages.size > 0 || Boolean(speaker);
   $("empty-state").textContent = s.status === "running" ? "The room is ready. The first thought is on its way." : "No contributions were made in this session.";
   $("message-count").textContent = `${state.messages.size} contribution${state.messages.size === 1 ? "" : "s"}`;
-  renderRoster(draft ? cast.slice(0, Number($("agent-count").value)) : s.agents, s.speaking);
+  renderRoster(draft ? selectedAgents() : s.agents, s.speaking);
   updateButtons();
 }
 
 function updateButtons() {
   for (const id of ["new-session", "pause", "resume", "stop"]) $(id).disabled = state.busy;
-  $("start").disabled = state.busy || !state.modelsReady;
+  const count = state.selectedAgentIds.size;
+  $("start").disabled = state.busy || !state.modelsReady || count < 2;
+  $("agent-selection").disabled = state.busy;
+  $("selection-count").textContent = `${count} selected`;
+  $("agent-help").textContent = count < 2 ? "Choose at least two agents to start." : "Check the personalities you want in this conversation.";
+  $("agent-help").classList.toggle("selection-error", count < 2);
+  for (const checkbox of $("agent-choices").querySelectorAll("input")) {
+    checkbox.checked = state.selectedAgentIds.has(checkbox.value);
+    checkbox.closest("label").classList.toggle("is-selected", checkbox.checked);
+  }
 }
 
 function messageNode(message) {
-  const agent = state.session.agents.find((a) => a.id === message.agent_id) || cast[0];
+  const agent = state.session.agents.find((a) => a.id === message.agent_id) || { color: "#b9e879", role: "Participant" };
   const article = element("article", "message");
   article.dataset.messageId = message.id;
   article.style.setProperty("--agent-color", agent.color);
@@ -157,7 +179,7 @@ async function openSession(sid) {
     state.draftId = sid;
     $("topic").value = "";
     $("tone").value = "";
-    $("agent-count").value = "4";
+    state.selectedAgentIds = new Set(state.defaultAgentIds);
   }
   $("session-tone").open = false;
   state.nearBottom = true;
@@ -229,9 +251,10 @@ $("new-session").addEventListener("click", () => perform(async () => {
 }));
 $("start-form").addEventListener("submit", (event) => {
   event.preventDefault();
+  if (state.selectedAgentIds.size < 2) return;
   perform(async () => {
     const sid = state.session.id;
-    const data = await api(`/api/sessions/${sid}/start`, { method: "POST", body: JSON.stringify({ topic: $("topic").value, tone: $("tone").value, model: $("model").value, agent_count: Number($("agent-count").value) }) });
+    const data = await api(`/api/sessions/${sid}/start`, { method: "POST", body: JSON.stringify({ topic: $("topic").value, tone: $("tone").value, model: $("model").value, agent_ids: selectedAgents().map((agent) => agent.id) }) });
     if (state.session.id === sid) applySnapshot(data);
   });
 });
@@ -242,7 +265,12 @@ for (const action of ["pause", "resume", "stop"]) {
     if (state.session.id === sid) applySnapshot(data);
   }));
 }
-$("agent-count").addEventListener("change", () => renderMetadata());
+$("agent-choices").addEventListener("change", (event) => {
+  if (event.target.type !== "checkbox") return;
+  if (event.target.checked) state.selectedAgentIds.add(event.target.value);
+  else state.selectedAgentIds.delete(event.target.value);
+  renderMetadata();
+});
 $("tone").addEventListener("input", () => {
   $("tone-badge").textContent = $("tone").value.trim() ? "Custom tone" : "Default personalities";
 });
@@ -260,6 +288,10 @@ async function init() {
   try {
     const config = await api("/api/config");
     state.activeId = config.active_id;
+    state.catalog = config.agents;
+    state.defaultAgentIds = config.default_agent_ids;
+    state.selectedAgentIds = new Set(state.defaultAgentIds);
+    renderAgentPicker();
     await openSession(config.active_id);
     await loadModels();
   } catch (error) {

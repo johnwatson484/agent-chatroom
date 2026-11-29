@@ -6,9 +6,9 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
-from .agents import DEFAULT_AGENT_COUNT, PERSONALITIES
+from .agents import DEFAULT_AGENT_IDS, PERSONALITIES, select_agents
 from .config import Config
 from .engine import Engine, SessionConflict
 from .ollama import Ollama, OllamaError
@@ -19,7 +19,13 @@ class StartSession(BaseModel):
     topic: str = Field(min_length=1, max_length=2000)
     tone: str = Field(default="", max_length=8000)
     model: str = Field(min_length=1, max_length=200)
-    agent_count: int = Field(default=DEFAULT_AGENT_COUNT, ge=2, le=len(PERSONALITIES))
+    agent_ids: list[str] = Field(min_length=2, max_length=len(PERSONALITIES))
+
+    @field_validator("agent_ids")
+    @classmethod
+    def valid_agents(cls, value):
+        select_agents(value)
+        return value
 
 
 def create_app(config: Config | None = None, ollama: Ollama | None = None) -> FastAPI:
@@ -63,7 +69,11 @@ def create_app(config: Config | None = None, ollama: Ollama | None = None) -> Fa
     @app.get("/api/config")
     async def configuration():
         engine = app.state.engine
-        return {"active_id": engine.active_id, "ollama_url": config.ollama_url}
+        return {
+            "active_id": engine.active_id, "ollama_url": config.ollama_url,
+            "agents": [{key: agent[key] for key in ("id", "name", "role", "color")} for agent in PERSONALITIES],
+            "default_agent_ids": DEFAULT_AGENT_IDS,
+        }
 
     @app.get("/api/models")
     async def models():
@@ -90,7 +100,7 @@ def create_app(config: Config | None = None, ollama: Ollama | None = None) -> Fa
         engine = find(sid)
         if not body.topic.strip() or not body.model.strip():
             raise HTTPException(422, "Enter a topic and select a model.")
-        await engine.start(sid, body.topic.strip(), body.model.strip(), body.agent_count, body.tone.strip())
+        await engine.start(sid, body.topic.strip(), body.model.strip(), body.agent_ids, body.tone.strip())
         return engine.snapshot(sid)
 
     @app.post("/api/sessions/{sid}/{action}")

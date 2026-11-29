@@ -4,7 +4,7 @@ import json
 import httpx
 import pytest
 
-from chatroom.agents import PERSONALITIES, build_context
+from chatroom.agents import DEFAULT_AGENT_IDS, PERSONALITIES, build_context
 from chatroom.ollama import Ollama, OllamaError
 from chatroom.store import Store
 
@@ -16,7 +16,8 @@ async def eventually(predicate, timeout=2):
 
 
 async def start(client, sid, **overrides):
-    payload = {"topic": "What makes a good city?", "model": "qwen3.6:latest", "agent_count": 3}
+    payload = {"topic": "What makes a good city?", "model": "qwen3.6:latest",
+               "agent_ids": ["explorer", "skeptic", "pragmatist"]}
     return await client.post(f"/api/sessions/{sid}/start", json=payload | overrides)
 
 
@@ -94,10 +95,13 @@ async def test_default_room_includes_troublemaker_with_tone_and_a_fair_turn(app_
         sid = engine.active_id
         expected = {"explorer", "skeptic", "pragmatist", "troublemaker"}
         assert {a["id"] for a in engine.store.get(sid)["agents"]} == expected
-        # Omit agent_count to exercise the API's default group as well as the draft.
+        config = (await client.get("/api/config")).json()
+        assert set(config["default_agent_ids"]) == expected
+        assert {agent["id"] for agent in config["agents"]} == {agent["id"] for agent in PERSONALITIES}
         response = await client.post(f"/api/sessions/{sid}/start", json={
             "topic": "Should our town have a curfew?", "model": "qwen3.6:latest",
             "tone": "A conspiratorial midnight gathering.",
+            "agent_ids": config["default_agent_ids"],
         })
         assert response.status_code == 200
         await eventually(lambda: len(engine.store.messages(sid)) >= 4)
@@ -188,7 +192,7 @@ async def test_cancellation_prevents_late_reply_even_if_transport_ignores_it(app
 async def test_validation_and_missing_models_do_not_start_loop(app_factory):
     async with app_factory() as (app, client):
         sid = app.state.engine.active_id
-        for values in [{"topic": " "}, {"topic": ""}, {"topic": "x" * 2001}, {"agent_count": 1}, {"agent_count": 8}]:
+        for values in [{"topic": " "}, {"topic": ""}, {"topic": "x" * 2001}]:
             assert (await start(client, sid, **values)).status_code == 422
         assert (await start(client, sid, model="not-installed")).status_code == 503
         assert (await start(client, sid, model="not-installed", tone="Must not be saved on failure")).status_code == 503
@@ -196,9 +200,78 @@ async def test_validation_and_missing_models_do_not_start_loop(app_factory):
         assert app.state.engine.store.get(sid)["tone"] == ""
         assert (await client.get("/api/sessions/nonexistent")).status_code == 404
         assert (await client.post(f"/api/sessions/{sid}/pause")).status_code == 409
-        assert (await start(client, sid, agent_count=7)).status_code == 200
+        assert (await start(client, sid, agent_ids=[a["id"] for a in PERSONALITIES])).status_code == 200
         assert len(app.state.engine.store.get(sid)["agents"]) == 7
         assert (await start(client, sid)).status_code == 409
+
+
+@pytest.mark.parametrize("agent_ids", [
+    [], ["troublemaker"], ["troublemaker", "unknown"], ["troublemaker", "troublemaker"],
+    ["explorer", "skeptic", "pragmatist", "troublemaker", "creative", "empath", "analyst", "explorer"],
+    None, "troublemaker,analyst", ["troublemaker", 4],
+])
+async def test_invalid_agent_selections_are_rejected_before_ollama(app_factory, agent_ids):
+    requests = []
+
+    def handler(request):
+        requests.append(request)
+        raise AssertionError("Invalid selections must not reach Ollama")
+
+    async with app_factory(handler) as (app, client):
+        engine = app.state.engine
+        sid = engine.active_id
+        response = await start(client, sid, agent_ids=agent_ids)
+        assert response.status_code == 422
+        assert requests == []
+        assert engine.store.get(sid)["status"] == "draft"
+        assert [a["id"] for a in engine.store.get(sid)["agents"]] == list(DEFAULT_AGENT_IDS)
+        assert engine.task is None
+
+
+async def test_explicit_agent_selection_is_required(app_factory):
+    async with app_factory() as (app, client):
+        sid = app.state.engine.active_id
+        payload = {"topic": "A topic", "model": "qwen3.6:latest"}
+        assert (await client.post(f"/api/sessions/{sid}/start", json=payload)).status_code == 422
+        # The retired count field cannot silently pick a group for an old client.
+        assert (await client.post(f"/api/sessions/{sid}/start", json=payload | {"agent_count": 2})).status_code == 422
+
+
+async def test_selected_pair_controls_speakers_prompts_and_saved_membership(app_factory):
+    prompts = []
+
+    async def handler(request):
+        if request.url.path == "/api/tags":
+            return httpx.Response(200, json={"models": [{"name": "qwen3.6:latest"}]})
+        prompts.append(json.loads(request.content)["messages"][0]["content"])
+        return httpx.Response(200, json={"message": {"content": "A contribution from this pair."}})
+
+    async with app_factory(handler) as (app, client):
+        engine = app.state.engine
+        sid = engine.active_id
+        # Reversed request order still uses catalog order in the saved roster.
+        response = await start(client, sid, agent_ids=["analyst", "troublemaker"], tone="A lively debate.")
+        assert response.status_code == 200
+        assert [a["id"] for a in response.json()["session"]["agents"]] == ["troublemaker", "analyst"]
+        await eventually(lambda: len(engine.store.messages(sid)) >= 4)
+        await client.post(f"/api/sessions/{sid}/pause")
+        messages = engine.store.messages(sid)
+        assert {m["agent_id"] for m in messages} == {"troublemaker", "analyst"}
+        assert all(a["agent_id"] != b["agent_id"] for a, b in zip(messages, messages[1:]))
+        assert all(prompt.startswith(("You are Rook,", "You are Ada,")) for prompt in prompts)
+        for prompt in prompts:
+            expected_peer = "Ada" if prompt.startswith("You are Rook,") else "Rook"
+            assert f"Other participants: {expected_peer}\n" in prompt
+            assert "A lively debate." in prompt
+        assert (await start(client, sid, agent_ids=["explorer", "skeptic"])).status_code == 409
+        await client.post(f"/api/sessions/{sid}/resume")
+        await eventually(lambda: len(engine.store.messages(sid)) > len(messages))
+        await client.post(f"/api/sessions/{sid}/stop")
+    async with app_factory() as (app, client):
+        session = (await client.get(f"/api/sessions/{sid}")).json()["session"]
+        assert [a["id"] for a in session["agents"]] == ["troublemaker", "analyst"]
+        assert session["tone"] == "A lively debate."
+        assert [a["id"] for a in app.state.engine.store.get(app.state.engine.active_id)["agents"]] == list(DEFAULT_AGENT_IDS)
 
 
 async def test_only_one_loop_starts_on_simultaneous_requests(app_factory):

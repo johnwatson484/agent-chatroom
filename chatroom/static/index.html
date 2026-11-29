@@ -14,7 +14,7 @@
   <aside class="sidebar">
     <a class="brand" href="/" aria-label="Common Room, current session"><span class="brand-mark" aria-hidden="true">c<span>r</span></span><span>common room<small>A LITTLE SPACE FOR BIG IDEAS</small></span></a>
     <button id="new-session" class="button new-session" type="button"><span aria-hidden="true">+</span> New session</button>
-    <div class="section-label">AT THE TABLE <span id="agent-total">4</span></div>
+    <div class="section-label">AT THE TABLE <span id="agent-total">0</span></div>
     <div id="roster" class="roster"></div>
     <div class="history-heading"><div class="section-label">YOUR SESSIONS</div><button id="refresh-history" class="text-button" type="button">Refresh</button></div>
     <nav id="history" class="history" aria-label="Saved sessions"></nav>
@@ -37,7 +37,12 @@
           <textarea id="tone" name="tone" rows="3" maxlength="8000" aria-describedby="tone-help" placeholder="Witty and philosophical, like old friends around a kitchen table. Be willing to disagree."></textarea>
           <p id="tone-help" class="field-help">Influences everyone while keeping their distinct personalities. Leave blank for defaults. Up to 8,000 characters.</p>
         </div>
-        <div class="setup-options"><div class="model-field"><label for="model">Local model</label><div class="model-select"><select id="model" name="model" required disabled><option value="">Finding your models…</option></select><button id="refresh-models" class="text-button" type="button">Refresh</button></div></div><div><label for="agent-count">Minds at the table</label><select id="agent-count" name="agent-count"><option value="2">2 agents</option><option value="3">3 agents</option><option value="4" selected>4 agents</option><option value="5">5 agents</option><option value="6">6 agents</option><option value="7">7 agents</option></select></div></div>
+        <fieldset id="agent-selection" class="agent-selection" aria-describedby="agent-help">
+          <legend>Agents at the table <span id="selection-count" aria-live="polite"></span></legend>
+          <div id="agent-choices" class="agent-choices"></div>
+          <p id="agent-help" class="field-help" role="status">Choose at least two agents to start.</p>
+        </fieldset>
+        <div class="setup-options"><div class="model-field"><label for="model">Local model</label><div class="model-select"><select id="model" name="model" required disabled><option value="">Finding your models…</option></select><button id="refresh-models" class="text-button" type="button">Refresh</button></div></div></div>
         <div id="model-error" class="model-error" role="status" hidden></div>
         <div class="setup-bottom"><p>You set the topic. They take it from here.</p><button id="start" class="button primary" type="submit" disabled>Start the conversation</button></div>
       </form>

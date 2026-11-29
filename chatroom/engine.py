@@ -2,7 +2,7 @@ import asyncio
 import logging
 import random
 
-from .agents import DEFAULT_AGENT_COUNT, PERSONALITIES, build_context
+from .agents import DEFAULT_AGENT_IDS, build_context, select_agents
 from .config import Config
 from .ollama import Ollama, OllamaError
 from .store import Store, now
@@ -15,7 +15,7 @@ class SessionConflict(Exception):
 class Engine:
     def __init__(self, config: Config, store: Store, ollama: Ollama):
         self.config, self.store, self.ollama = config, store, ollama
-        self.active_id = store.create("", None, PERSONALITIES[:DEFAULT_AGENT_COUNT])["id"]
+        self.active_id = store.create("", None, select_agents(DEFAULT_AGENT_IDS))["id"]
         self.lock = asyncio.Lock()
         self.changed = asyncio.Condition()
         self.revision = 0
@@ -65,13 +65,14 @@ class Engine:
             previous = self.store.get(self.active_id)
             if previous["status"] in {"draft", "running", "paused"}:
                 self.store.update(self.active_id, status="stopped", ended_at=now(), error=None)
-            session = self.store.create("", None, PERSONALITIES[:DEFAULT_AGENT_COUNT])
+            session = self.store.create("", None, select_agents(DEFAULT_AGENT_IDS))
             self.active_id = session["id"]
             self.turns, self.last_speaker = [], None
             await self.notify()
             return self.snapshot(self.active_id)
 
-    async def start(self, sid: str, topic: str, model: str, count: int, tone: str = ""):
+    async def start(self, sid: str, topic: str, model: str, agent_ids: list[str], tone: str = ""):
+        agents = select_agents(agent_ids)
         # Discovery is read-only; re-check state after it completes.
         async with self.lock:
             self.require_active(sid, {"draft"})
@@ -79,7 +80,7 @@ class Engine:
             raise OllamaError("The selected model is not installed. Refresh the model list and choose an installed model.")
         async with self.lock:
             self.require_active(sid, {"draft"})
-            self.store.update(sid, topic=topic, tone=tone, model=model, agents=PERSONALITIES[:count], status="running", error=None)
+            self.store.update(sid, topic=topic, tone=tone, model=model, agents=agents, status="running", error=None)
             self.launch()
             await self.notify()
 
