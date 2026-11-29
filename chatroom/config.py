@@ -37,17 +37,3 @@ class Config:
             port=int(os.getenv("CHATROOM_PORT", "8000")),
             data_dir=Path(data_dir).expanduser().resolve() if data_dir else None,
         )
-
-
-def load_tone(root: Path) -> tuple[str, str | None]:
-    try:
-        # Bound both the file read and its contribution to the model context.
-        with (root / "tone.txt").open(encoding="utf-8") as source:
-            tone = source.read(8001).strip()
-    except FileNotFoundError:
-        return "", None
-    except (OSError, UnicodeError) as exc:
-        return "", f"Could not read tone.txt; using default personalities. {exc}"
-    if len(tone) > 8000:
-        return tone[:8000], "tone.txt exceeds 8,000 characters; only the first 8,000 are used."
-    return tone, None

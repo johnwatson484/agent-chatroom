@@ -54,7 +54,7 @@ class Store:
         return session
 
     def update(self, sid: str, **fields):
-        allowed = {"topic", "model", "status", "agents", "error", "ended_at"}
+        allowed = {"topic", "tone", "model", "status", "agents", "error", "ended_at"}
         if not fields.keys() <= allowed:
             raise ValueError("Unknown session field")
         if "agents" in fields:

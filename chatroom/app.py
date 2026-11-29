@@ -17,6 +17,7 @@ from .store import Store
 
 class StartSession(BaseModel):
     topic: str = Field(min_length=1, max_length=2000)
+    tone: str = Field(default="", max_length=8000)
     model: str = Field(min_length=1, max_length=200)
     agent_count: int = Field(default=DEFAULT_AGENT_COUNT, ge=2, le=len(PERSONALITIES))
 
@@ -62,8 +63,7 @@ def create_app(config: Config | None = None, ollama: Ollama | None = None) -> Fa
     @app.get("/api/config")
     async def configuration():
         engine = app.state.engine
-        return {"active_id": engine.active_id, "ollama_url": config.ollama_url,
-                "tone_loaded": bool(engine.tone), "tone_warning": engine.tone_warning}
+        return {"active_id": engine.active_id, "ollama_url": config.ollama_url}
 
     @app.get("/api/models")
     async def models():
@@ -90,7 +90,7 @@ def create_app(config: Config | None = None, ollama: Ollama | None = None) -> Fa
         engine = find(sid)
         if not body.topic.strip() or not body.model.strip():
             raise HTTPException(422, "Enter a topic and select a model.")
-        await engine.start(sid, body.topic.strip(), body.model.strip(), body.agent_count)
+        await engine.start(sid, body.topic.strip(), body.model.strip(), body.agent_count, body.tone.strip())
         return engine.snapshot(sid)
 
     @app.post("/api/sessions/{sid}/{action}")

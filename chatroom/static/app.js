@@ -1,7 +1,7 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const state = { session: null, activeId: null, messages: new Map(), source: null, viewVersion: 0, modelsReady: false, busy: false, nearBottom: true };
+const state = { session: null, activeId: null, draftId: null, messages: new Map(), source: null, viewVersion: 0, modelsReady: false, busy: false, nearBottom: true };
 const cast = [
   { id: "explorer", name: "Iris", role: "The explorer", color: "#b9e879" },
   { id: "skeptic", name: "Felix", role: "The skeptic", color: "#c2adfa" },
@@ -23,7 +23,7 @@ async function api(path, options = {}) {
   const response = await fetch(path, { ...options, headers: { "Content-Type": "application/json", ...options.headers } });
   const data = await response.json();
   if (!response.ok) {
-    const detail = typeof data.detail === "string" ? data.detail : "Please check the topic, model, and agent count.";
+    const detail = typeof data.detail === "string" ? data.detail : "Please check the topic, tone, model, and agent count.";
     throw new Error(detail);
   }
   return data;
@@ -65,9 +65,10 @@ function renderMetadata() {
   $("resume").hidden = !current || s.status !== "paused";
   $("stop").hidden = !current || !["running", "paused"].includes(s.status);
   $("current-room").hidden = current;
-  $("tone-badge").textContent = s.tone_loaded ? "tone.txt applied" : "Default personalities";
-  $("tone-warning").textContent = s.tone_warning || "";
-  $("tone-warning").hidden = !s.tone_warning;
+  $("tone-badge").textContent = $("tone").value.trim() ? "Custom tone" : "Default personalities";
+  $("session-tone").hidden = draft;
+  $("tone-summary").textContent = s.tone_loaded ? "Custom tone" : "Default personalities";
+  $("applied-tone").textContent = s.tone || "No custom tone. Agents use their default personalities.";
   const speaker = s.agents.find((a) => a.id === s.speaking);
   $("speaking").hidden = !speaker || s.status !== "running";
   $("speaking-text").textContent = speaker ? `${speaker.name} is considering a reply…` : "";
@@ -152,6 +153,13 @@ async function openSession(sid) {
   const data = await api(`/api/sessions/${sid}`);
   if (version !== state.viewVersion) return;
   notice("");
+  if (data.session.status === "draft" && state.draftId !== sid) {
+    state.draftId = sid;
+    $("topic").value = "";
+    $("tone").value = "";
+    $("agent-count").value = "4";
+  }
+  $("session-tone").open = false;
   state.nearBottom = true;
   $("jump-latest").hidden = true;
   applySnapshot(data, true);
@@ -217,15 +225,13 @@ async function perform(action) {
 
 $("new-session").addEventListener("click", () => perform(async () => {
   const data = await api("/api/sessions", { method: "POST" });
-  $("topic").value = "";
-  $("agent-count").value = "4";
   await openSession(data.session.id);
 }));
 $("start-form").addEventListener("submit", (event) => {
   event.preventDefault();
   perform(async () => {
     const sid = state.session.id;
-    const data = await api(`/api/sessions/${sid}/start`, { method: "POST", body: JSON.stringify({ topic: $("topic").value, model: $("model").value, agent_count: Number($("agent-count").value) }) });
+    const data = await api(`/api/sessions/${sid}/start`, { method: "POST", body: JSON.stringify({ topic: $("topic").value, tone: $("tone").value, model: $("model").value, agent_count: Number($("agent-count").value) }) });
     if (state.session.id === sid) applySnapshot(data);
   });
 });
@@ -237,6 +243,9 @@ for (const action of ["pause", "resume", "stop"]) {
   }));
 }
 $("agent-count").addEventListener("change", () => renderMetadata());
+$("tone").addEventListener("input", () => {
+  $("tone-badge").textContent = $("tone").value.trim() ? "Custom tone" : "Default personalities";
+});
 $("model").addEventListener("change", () => { state.modelsReady = Boolean($("model").value); updateButtons(); });
 $("refresh-models").addEventListener("click", loadModels);
 $("refresh-history").addEventListener("click", () => refreshHistory().catch((error) => notice(error.message)));

@@ -3,7 +3,7 @@ import logging
 import random
 
 from .agents import DEFAULT_AGENT_COUNT, PERSONALITIES, build_context
-from .config import Config, load_tone
+from .config import Config
 from .ollama import Ollama, OllamaError
 from .store import Store, now
 
@@ -15,8 +15,7 @@ class SessionConflict(Exception):
 class Engine:
     def __init__(self, config: Config, store: Store, ollama: Ollama):
         self.config, self.store, self.ollama = config, store, ollama
-        self.tone, self.tone_warning = load_tone(config.root)
-        self.active_id = store.create(self.tone, self.tone_warning, PERSONALITIES[:DEFAULT_AGENT_COUNT])["id"]
+        self.active_id = store.create("", None, PERSONALITIES[:DEFAULT_AGENT_COUNT])["id"]
         self.lock = asyncio.Lock()
         self.changed = asyncio.Condition()
         self.revision = 0
@@ -34,7 +33,9 @@ class Engine:
 
     def snapshot(self, sid: str, after: int = 0) -> dict:
         session = self.store.get(sid)
-        session["tone_loaded"] = bool(session.pop("tone"))
+        session["tone_loaded"] = bool(session["tone"])
+        # Retain the legacy database column without exposing file-loading warnings.
+        session.pop("tone_warning", None)
         session["speaking"] = self.speaking if sid == self.active_id else None
         return {"session": session, "messages": self.store.messages(sid, after), "active_id": self.active_id}
 
@@ -64,13 +65,13 @@ class Engine:
             previous = self.store.get(self.active_id)
             if previous["status"] in {"draft", "running", "paused"}:
                 self.store.update(self.active_id, status="stopped", ended_at=now(), error=None)
-            session = self.store.create(self.tone, self.tone_warning, PERSONALITIES[:DEFAULT_AGENT_COUNT])
+            session = self.store.create("", None, PERSONALITIES[:DEFAULT_AGENT_COUNT])
             self.active_id = session["id"]
             self.turns, self.last_speaker = [], None
             await self.notify()
             return self.snapshot(self.active_id)
 
-    async def start(self, sid: str, topic: str, model: str, count: int):
+    async def start(self, sid: str, topic: str, model: str, count: int, tone: str = ""):
         # Discovery is read-only; re-check state after it completes.
         async with self.lock:
             self.require_active(sid, {"draft"})
@@ -78,7 +79,7 @@ class Engine:
             raise OllamaError("The selected model is not installed. Refresh the model list and choose an installed model.")
         async with self.lock:
             self.require_active(sid, {"draft"})
-            self.store.update(sid, topic=topic, model=model, agents=PERSONALITIES[:count], status="running", error=None)
+            self.store.update(sid, topic=topic, tone=tone, model=model, agents=PERSONALITIES[:count], status="running", error=None)
             self.launch()
             await self.notify()
 

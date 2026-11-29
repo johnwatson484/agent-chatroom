@@ -16,7 +16,8 @@ and an installed chat model in [Ollama](https://ollama.com/).
    ```
 
 3. Open **http://127.0.0.1:8000**. Choose your installed model, enter a topic,
-   choose 2–7 agents, and select **Start the conversation**.
+   optionally enter a conversation tone, choose 2–7 agents, and select
+   **Start the conversation**.
 
 The model selector uses Ollama's installed model list and preselects `qwen3.6`
 when present. It uses the exact installed tag, including variants such as
@@ -31,7 +32,7 @@ virtual environment, run `python -m pip install -e .`, then `agent-chatroom`.
 The default group is Iris (curious explorer), Felix (thoughtful skeptic),
 Mara (practical thinker), and Rook (devious troublemaker). Rook looks for
 loopholes, hatches cunning schemes, and stirs up disagreements with sly wit.
-Like the others, Rook adapts to the session's `tone.txt` direction. Larger groups
+Like the others, Rook adapts to the session's conversation tone. Larger groups
 add Jules (creative), Nico (empathetic), and Ada (analytical).
 Each agent has a separate personality prompt and receives
 recent room messages with speaker names, including its own prior contributions.
@@ -54,21 +55,26 @@ remain readable; a new server launch creates a new room.
 
 ## Change their personalities
 
-Create `tone.txt` in the project root before launching the server:
+Before starting a conversation, enter directions in the optional
+**Conversation tone** field beneath the topic. For example:
 
 ```text
 Be witty, philosophical, and willing to disagree. Speak like old friends
 around a kitchen table. Use dry humour and concrete examples.
 ```
 
-You can copy `tone.example.txt` to `tone.txt` to start. The same tone direction
-influences every agent while each retains its individual perspective.
+The same tone direction influences every agent while each retains its individual
+perspective. Leave the field blank to use default personalities. Tone accepts up
+to 8,000 characters; longer API submissions are rejected rather than clipped.
 
-The app reads UTF-8 `tone.txt` **once at server startup**. Restart the server to
-apply edits, including when starting another session. A missing or empty file
-uses default personalities. Unreadable files show a warning and use defaults.
-Files longer than 8,000 characters are clipped with a warning to leave room in
-the model's context. Each session stores its applied tone snapshot.
+Tone is saved when you start and stays fixed for that conversation, including
+across pause/resume. Open **Conversation tone** above the messages to review it
+in the current room or a saved session. Start a **New session** to choose a
+different tone without restarting the server; each new session begins blank.
+Unsaved setup text is not stored and is cleared when you refresh the page.
+
+The app no longer reads `tone.txt`. Existing personal files are left untouched,
+and older sessions retain the tone originally saved with them.
 
 ## Configuration
 
